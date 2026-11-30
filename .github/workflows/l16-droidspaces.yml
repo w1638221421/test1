@@ -87,6 +87,12 @@ jobs:
           sed -i 's/^CONFIG_CMA_DEBUG=y/# CONFIG_CMA_DEBUG is not set/' out/.config || true
           sed -i 's/^CONFIG_CMA_DEBUGFS=y/# CONFIG_CMA_DEBUGFS is not set/' out/.config || true
 
+          # 关键：关掉 4.5+ 才有的 MODULES_TREE_LOOKUP 回移，让 struct module 回到 4.4.95 主线布局，
+          # 使 module_layout CRC 匹配原厂闭源模块期望的 0x03a95cdd
+          scripts/config --file out/.config --disable MODULES_TREE_LOOKUP
+          sed -i 's/^CONFIG_MODULES_TREE_LOOKUP=y/# CONFIG_MODULES_TREE_LOOKUP is not set/' out/.config || true
+          grep -E 'MODULES_TREE_LOOKUP' out/.config || echo "MODULES_TREE_LOOKUP: disabled"
+
           echo "=== 与原厂配置的差异（应该只有我们主动改的） ==="
           python3 - <<'PY'
           def load(p):
