@@ -24,8 +24,8 @@ jobs:
 
       - name: toolchain
         run: |
-          git clone --depth=1 https://github.com/KudProject/aarch64-linux-android-4.9 "${GITHUB_WORKSPACE}/gcc49"
-          "${GITHUB_WORKSPACE}/gcc49/bin/aarch64-linux-android-gcc" --version | head -1
+          git clone --depth=1 https://github.com/rockchip-toybrick/gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu "${GITHUB_WORKSPACE}/gcc63"
+          "${GITHUB_WORKSPACE}/gcc63/bin/aarch64-linux-gnu-gcc" --version | head -1
 
       - name: source + base config（LOS16 运行内核 /proc/config.gz）
         run: |
@@ -42,7 +42,7 @@ jobs:
           set -e
           cd kernel
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc49/bin/aarch64-linux-android-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc63/bin/aarch64-linux-gnu-"
 
           scripts/config --file out/.config \
             --enable SYSVIPC --enable POSIX_MQUEUE \
@@ -228,7 +228,7 @@ jobs:
           set -e
           cd kernel
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc49/bin/aarch64-linux-android-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc63/bin/aarch64-linux-gnu-"
           export HOSTCFLAGS="-fcommon"
           make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" HOSTCFLAGS="-fcommon" -j"$(nproc)" Image
           make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" HOSTCFLAGS="-fcommon" -j"$(nproc)" Image.gz
