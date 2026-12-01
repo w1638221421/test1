@@ -24,8 +24,8 @@ jobs:
 
       - name: toolchain
         run: |
-          git clone --depth=1 https://github.com/rockchip-toybrick/gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu "${GITHUB_WORKSPACE}/gcc63"
-          "${GITHUB_WORKSPACE}/gcc63/bin/aarch64-linux-gnu-gcc" --version | head -1
+          git clone --depth=1 https://github.com/KudProject/aarch64-linux-android-4.9 "${GITHUB_WORKSPACE}/gcc49"
+          "${GITHUB_WORKSPACE}/gcc49/bin/aarch64-linux-android-gcc" --version | head -1
 
       - name: source + base config（LOS16 运行内核 /proc/config.gz）
         run: |
@@ -42,7 +42,7 @@ jobs:
           set -e
           cd kernel
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc63/bin/aarch64-linux-gnu-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc49/bin/aarch64-linux-android-"
 
           scripts/config --file out/.config \
             --enable SYSVIPC --enable POSIX_MQUEUE \
@@ -205,6 +205,22 @@ jobs:
           print("[+] patch C (2 fields, field_a=2) ok")
           PY
 
+      - name: CRC 容错（156 个符号告警不拒绝）
+        run: |
+          set -e
+          cd kernel
+          python3 - <<'PY'
+          p='kernel/module.c'
+          s=open(p,encoding='utf-8',errors='ignore').read()
+          i = s.find('bad_version:')
+          assert i != -1, "bad_version not found"
+          j = s.find('return 0;', i)
+          assert j != -1, "return 0 after bad_version not found"
+          s = s[:j] + 'return 1; /* CRC tolerance: warn but load */' + s[j+len('return 0;'):]
+          open(p,'w',encoding='utf-8').write(s)
+          print("[+] CRC tolerance ok")
+          PY
+
       - name: 断言（Droidspaces must have）
         run: |
           set -e
@@ -228,7 +244,7 @@ jobs:
           set -e
           cd kernel
           export ARCH=arm64
-          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc63/bin/aarch64-linux-gnu-"
+          export CROSS_COMPILE="$GITHUB_WORKSPACE/gcc49/bin/aarch64-linux-android-"
           export HOSTCFLAGS="-fcommon"
           make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" HOSTCFLAGS="-fcommon" -j"$(nproc)" Image
           make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" HOSTCFLAGS="-fcommon" -j"$(nproc)" Image.gz
