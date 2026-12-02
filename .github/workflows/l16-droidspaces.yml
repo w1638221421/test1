@@ -51,7 +51,11 @@ jobs:
             --enable CGROUPS --enable CGROUP_FREEZER --enable CGROUP_DEVICE \
             --enable DEVTMPFS --enable OVERLAY_FS \
             --enable TMPFS_POSIX_ACL --enable TMPFS_XATTR \
-            --enable BLK_DEV_LOOP --enable EXT4_FS --enable FUSE_FS --enable TUN
+            --enable BLK_DEV_LOOP --enable EXT4_FS --enable FUSE_FS --enable TUN \
+            --enable VETH --enable MACVLAN \
+            --enable MEMCG --enable MEMCG_SWAP \
+            --enable CFS_BANDWIDTH --enable CGROUP_PIDS \
+            --enable USER_NS --enable IP6_NF_NAT
 
           # ★ 关键：Android paranoid network 只放行 AID_INET 组的 socket，容器里的 root 不在组内 -> 容器无网
           scripts/config --file out/.config --disable ANDROID_PARANOID_NETWORK
@@ -81,6 +85,8 @@ jobs:
             --enable NAMESPACES --enable PID_NS --enable IPC_NS \
             --enable SYSVIPC --enable POSIX_MQUEUE --enable CGROUP_DEVICE \
             --enable DEVTMPFS --enable TMPFS_POSIX_ACL --enable TMPFS_XATTR \
+            --enable VETH --enable MACVLAN --enable MEMCG --enable MEMCG_SWAP \
+            --enable CFS_BANDWIDTH --enable CGROUP_PIDS --enable USER_NS --enable IP6_NF_NAT \
             --disable ANDROID_PARANOID_NETWORK
           # 最后一次 olddefconfig 会复活 CMA_DEBUG，这里再用 sed 钉死，之后不再 olddefconfig
           make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
@@ -92,6 +98,19 @@ jobs:
           scripts/config --file out/.config --disable MODULES_TREE_LOOKUP
           sed -i 's/^CONFIG_MODULES_TREE_LOOKUP=y/# CONFIG_MODULES_TREE_LOOKUP is not set/' out/.config || true
           grep -E 'MODULES_TREE_LOOKUP' out/.config || echo "MODULES_TREE_LOOKUP: disabled"
+
+          # 硬断言：Droidspaces 可选功能所需的 8 项必须 =y，olddefconfig 回退任何一项都直接失败
+          echo "=== 容器扩展选项断言 ==="
+          fail=0
+          for s in VETH MACVLAN MEMCG MEMCG_SWAP CFS_BANDWIDTH CGROUP_PIDS USER_NS IP6_NF_NAT; do
+            if grep -q "^CONFIG_${s}=y" out/.config; then
+              echo "  OK  CONFIG_${s}=y"
+            else
+              echo "  FAIL CONFIG_${s} 未启用: $(grep -E "CONFIG_${s}\b" out/.config || echo absent)"
+              fail=1
+            fi
+          done
+          [ "$fail" = 0 ] || { echo "FATAL: 容器扩展选项被 olddefconfig 回退"; exit 1; }
 
           echo "=== 与原厂配置的差异（应该只有我们主动改的） ==="
           python3 - <<'PY'
